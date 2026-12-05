@@ -37,6 +37,7 @@ sensors as a GLib library, used by iio-sensor-proxy with
 
 %install
 %meson_install
+rm -rf %{buildroot}%{_prefix}/lib/python3*/site-packages/ssc_server*
 find %{buildroot} -type f -o -type l | sed 's|^%{buildroot}||' > filelist.txt
 
 %check
