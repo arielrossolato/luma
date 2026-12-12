@@ -30,7 +30,8 @@ What it does, in order:
 systemd-oomd stays as the last resort. The focused app is marked
 ManagedOOMPreference=avoid, which systemd-oomd honours for user units only in
 its memory-pressure policy (systemd.resource-control(5)), not its swap policy:
-acting before the swap limit is this module's job.
+acting before the swap limit is this module's job. Not while uresourced runs
+(see URESOURCED).
 """
 from __future__ import annotations
 
@@ -85,6 +86,11 @@ IDLE_SECONDS = 300
 CONTAIN_FLOOR_SHARE = 0.10
 #: What the image's drop-in gives every app (40-luma-app-memory.conf).
 DEFAULT_CEILING = "60%"
+#: Before 0.5.5 it calls SetUnitProperties on every attribute change of an
+#: app's cgroup. systemd then rewrites the xattr that holds the unit's
+#: ManagedOOMPreference, which is the next attribute change: a loop that keeps
+#: the service manager too busy to start apps.
+URESOURCED = "uresourced.service"
 
 
 def human(size: float) -> str:
@@ -143,6 +149,7 @@ class MemoryPolicy:
         self.tight_count = 0
         self.last_close = -1e12
         self.focus_known = False
+        self.uresourced = False
 
     # -- what is an app --------------------------------------------------
 
@@ -168,6 +175,7 @@ class MemoryPolicy:
         now = sample.time
         focused = self.bus.focused_apps()
         self.focus_known = focused is not None
+        self.uresourced = any(unit.unit == URESOURCED for unit in sample.units)
         present = set()
         events: list[Event] = []
         for unit in sample.units:
@@ -200,7 +208,7 @@ class MemoryPolicy:
         return tracked.last_focused is not None and now - tracked.last_focused <= RECENT_SECONDS
 
     def _protect(self, tracked: Tracked, now: float) -> None:
-        want = self.recent(tracked, now)
+        want = self.recent(tracked, now) and not self.uresourced
         if want != tracked.avoid:
             # Once per change: a unit that refuses is not asked every sample.
             self.systemd.set_property(tracked.unit, ManagedOOMPreference="avoid" if want else "none")

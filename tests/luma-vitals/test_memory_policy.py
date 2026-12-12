@@ -187,6 +187,38 @@ class LeakingBackgroundApp(Scenario):
         self.assertIn(('app-gnome-browser-1.scope', {'ManagedOOMPreference': 'none'}), self.systemd.properties)
 
 
+class WithUresourced(Scenario):
+    """uresourced and systemd loop on an app marked ManagedOOMPreference=."""
+
+    def setUp(self):
+        super().setUp()
+        self.editor = App('app-gnome-editor-1.scope', 6 * GIB, cpu_percent=30)
+        self.uresourced = App('uresourced.service', 3 * MIB)
+        self.bus.focused = {'editor'}
+
+    def preferences(self):
+        return [(unit, props['ManagedOOMPreference']) for unit, props in self.systemd.properties
+                if 'ManagedOOMPreference' in props]
+
+    def test_no_app_is_marked_while_it_runs(self):
+        for _ in range(3):
+            self.step([self.editor, self.uresourced], available=12 * GIB, swap_used=0)
+        self.bus.focused = set()
+        self.step([self.editor, self.uresourced], available=12 * GIB, swap_used=0, seconds=11 * 60)
+        self.assertEqual(self.preferences(), [])
+
+    def test_the_mark_is_cleared_once_when_it_starts(self):
+        self.step([self.editor], available=12 * GIB, swap_used=0)
+        for _ in range(3):
+            self.step([self.editor, self.uresourced], available=12 * GIB, swap_used=0)
+        self.assertEqual(self.preferences(), [('app-gnome-editor-1.scope', 'avoid'), ('app-gnome-editor-1.scope', 'none')])
+
+    def test_the_focused_app_is_still_never_closed(self):
+        for _ in range(6):
+            self.step([self.editor, self.uresourced], available=1 * GIB, swap_used=15 * GIB, seconds=WATCH_INTERVAL)
+        self.assertEqual(self.systemd.stopped, [])
+
+
 class ManyAppsAtOnce(Scenario):
     def test_no_close_and_no_warning_while_there_is_headroom(self):
         apps = [App(f'app-gnome-app{n}-{n}.scope', 1536 * MIB, swap=400 * MIB, cpu_percent=n % 3)
