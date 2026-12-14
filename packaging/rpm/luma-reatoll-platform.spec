@@ -69,7 +69,7 @@
 %global debug_package %{nil}
 
 Name:           luma-reatoll-platform
-Version:        0.6.12
+Version:        0.6.13
 Release:        1.luma.1%{?dist}
 Summary:        Realme 6 Pro platform services for Luma
 License:        MIT AND Apache-2.0
@@ -153,6 +153,7 @@ ln -s ../q6voice-modules.service %{buildroot}%{_unitdir}/sysinit.target.wants/q6
 ln -s ../luma-qrtr-smd.service %{buildroot}%{_unitdir}/sysinit.target.wants/luma-qrtr-smd.service
 install -d %{buildroot}%{_unitdir}/graphical.target.wants %{buildroot}%{_unitdir}/timers.target.wants
 ln -s ../fprintd-heal.timer %{buildroot}%{_unitdir}/timers.target.wants/fprintd-heal.timer
+ln -s ../luma-watchdog.timer %{buildroot}%{_unitdir}/timers.target.wants/luma-watchdog.timer
 ln -s ../luma-greeter-data-dir.service %{buildroot}%{_unitdir}/graphical.target.wants/luma-greeter-data-dir.service
 find %{buildroot} -type d -exec chmod 00755 {} +
 find %{buildroot} -type f -exec chmod u+rw,go-w,go+rX {} +
@@ -170,6 +171,11 @@ grep -q "theme=.luma." %{buildroot}/etc/dconf/db/luma.d/02-luma-feedbackd
 grep -q "icon-theme=.Prairie." %{buildroot}/etc/dconf/db/luma.d/03-luma-icons
 test -x %{buildroot}/usr/sbin/msm-firmware-loader.sh
 test -f %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
+test -f %{buildroot}%{_unitdir}/fprintd.service.d/52-reatoll-goodixqsee-tuning.conf
+test -f %{buildroot}%{_unitdir}/luma-watchdog.service
+test -f %{buildroot}%{_unitdir}/luma-watchdog.timer
+test -L %{buildroot}%{_unitdir}/timers.target.wants/luma-watchdog.timer
+test -x %{buildroot}/usr/local/bin/luma-watchdog.sh
 grep -q 'DeviceAllow=/dev/goodix_fp rw' %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 grep -q 'DeviceAllow=/dev/teepriv0 rw' %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 grep -q 'ReadWritePaths=/var/lib/goodixfp /var/lib/goodixfp-persist /var/lib/goodixfp-misc' %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
@@ -426,6 +432,11 @@ fi
 /usr/share/feedbackd/themes/luma.json
 %config(noreplace) /etc/dconf/db/luma.d/02-luma-feedbackd
 %config(noreplace) /etc/dconf/db/luma.d/03-luma-icons
+%{_unitdir}/fprintd.service.d/52-reatoll-goodixqsee-tuning.conf
+%{_unitdir}/luma-watchdog.service
+%{_unitdir}/luma-watchdog.timer
+%{_unitdir}/timers.target.wants/luma-watchdog.timer
+/usr/local/bin/luma-watchdog.sh
 %{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 %{_unitdir}/fprintd-heal.service
 %{_unitdir}/fprintd-heal.timer
@@ -551,6 +562,11 @@ fi
 %{_sysconfdir}/systemd/user/luma-app-permissions.service.d/10-luma-person-session.conf
 
 %changelog
+* Mon Dec 14 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.13-1.luma.1
+- Sync the platform tar with root/: ship the luma-watchdog v3 wedge witness
+  (service, timer, script) and the fprintd 52-reatoll-goodixqsee-tuning
+  drop-in. The committed tar was stale, so 0.6.11 silently shipped neither
+  and the phone ran them as unpackaged /etc copies.
 * Mon Dec 14 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.12-1.luma.1
 - The reatoll haptic theme (feedbackd luma.json) and Prairie as the default
   icon theme, as unlocked dconf defaults, with the dconf system database
