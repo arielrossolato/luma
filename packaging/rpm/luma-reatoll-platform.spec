@@ -69,7 +69,7 @@
 %global debug_package %{nil}
 
 Name:           luma-reatoll-platform
-Version:        0.6.14
+Version:        0.6.15
 Release:        1.luma.1%{?dist}
 Summary:        Realme 6 Pro platform services for Luma
 License:        MIT AND Apache-2.0
@@ -536,6 +536,14 @@ fi
 %{_unitdir}/multi-user.target.wants/qcom-gps.service
 %config(noreplace) %{_sysconfdir}/geoclue/conf.d/91-luma-gps.conf
 %config(noreplace) %{_sysconfdir}/geoclue/conf.d/92-luma-maps.conf
+
+# 0.6.15: boot-warning cleanup, config only
+# default timezone (EDS asserted on a NULL zone: no /etc/localtime on this image)
+%{_sysconfdir}/localtime
+# shutdown watchdog: ask the APSS watchdog for a timeout it supports (no runtime wdt)
+%config(noreplace) %{_sysconfdir}/systemd/system.conf.d/10-luma-reboot-watchdog.conf
+# /home and /srv are ostree symlinks: drop the base rules that only warn about it
+%config(noreplace) %{_sysconfdir}/tmpfiles.d/home.conf
 /usr/share/device-realme-reatoll/gnss/gnssmon.c
 /usr/share/device-realme-reatoll/gnss/qraw.c
 /usr/share/device-realme-reatoll/gnss/nmea-sock.c
@@ -566,6 +574,18 @@ fi
 %{_sysconfdir}/systemd/user/luma-app-permissions.service.d/10-luma-person-session.conf
 
 %changelog
+* Mon Dec 14 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.15-1.luma.1
+- hexagonrpcd-ssc: order it after luma-adsp-start so the SSC registry is
+  published before the fastrpc server attaches (the boot log was full of
+  "Could not find local interface sns_registry"), and raise RestartSec to 5s.
+- Ship /etc/localtime -> Europe/Rome: evolution-data-server asserted on a NULL
+  default timezone eight times per boot.
+- system.conf.d drop-in with RebootWatchdogSec=30s: systemd-shutdown asked the
+  APSS watchdog for 10 min, the driver answered EINVAL and logged an error.
+  Config only, no runtime watchdog is armed.
+- /etc/tmpfiles.d/home.conf override: stop the /home and /srv "already exists
+  and is not a directory" warnings on this ostree image.
+
 * Mon Dec 14 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.14-1.luma.1
 - GPS app path: pre-authorize org.projectluma.Maps in geoclue conf.d
   (92-luma-maps.conf) and set UMask=0000 on qcom-gps.service so the NMEA
