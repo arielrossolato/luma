@@ -80,7 +80,9 @@ install = [
   "make-dynpart-mappings",
   "hexagonrpcd",
   "tqftpserv",
-  "libssc",
+  # libssc retired: the base image ships libssc-0.4.4-1.luma.1 since nightly
+  # 20261214; the kit build was an unpatched rebuild of the same upstream 0.4.4
+  # (base-absorption rule, laws/kits-deploy.md SS23).
 ]
 
 [kit]
