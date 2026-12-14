@@ -69,7 +69,7 @@
 %global debug_package %{nil}
 
 Name:           luma-reatoll-platform
-Version:        0.6.13
+Version:        0.6.14
 Release:        1.luma.1%{?dist}
 Summary:        Realme 6 Pro platform services for Luma
 License:        MIT AND Apache-2.0
@@ -368,6 +368,9 @@ grep -q 'gps-nmea.sock' %{buildroot}/usr/sbin/luma-gps.sh
 test -f %{buildroot}%{_unitdir}/qcom-gps.service
 grep -q 'ExecStart=/usr/sbin/luma-gps.sh' %{buildroot}%{_unitdir}/qcom-gps.service
 grep -q 'Restart=always' %{buildroot}%{_unitdir}/qcom-gps.service
+grep -q 'UMask=0000' %{buildroot}%{_unitdir}/qcom-gps.service
+test -f %{buildroot}/etc/geoclue/conf.d/92-luma-maps.conf
+grep -q 'allowed=true' %{buildroot}/etc/geoclue/conf.d/92-luma-maps.conf
 test -L %{buildroot}%{_unitdir}/multi-user.target.wants/qcom-gps.service
 test -f %{buildroot}%{_sysconfdir}/geoclue/conf.d/91-luma-gps.conf
 grep -q 'nmea-socket=/var/run/gps-nmea.sock' %{buildroot}%{_sysconfdir}/geoclue/conf.d/91-luma-gps.conf
@@ -562,6 +565,13 @@ fi
 %{_sysconfdir}/systemd/user/luma-app-permissions.service.d/10-luma-person-session.conf
 
 %changelog
+* Mon Dec 14 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.14-1.luma.1
+- GPS app path: pre-authorize org.projectluma.Maps in geoclue conf.d
+  (92-luma-maps.conf) and set UMask=0000 on qcom-gps.service so the NMEA
+  socket /var/run/gps-nmea.sock is connectable by the geoclue user (it was
+  root 0755 and geoclue logged "Failed to connect to NMEA service: Permission
+  denied"). The Location portal also needs org.gnome.system.location
+  enabled=true, a user setting, not shipped here.
 * Mon Dec 14 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.13-1.luma.1
 - Sync the platform tar with root/: ship the luma-watchdog v3 wedge witness
   (service, timer, script) and the fprintd 52-reatoll-goodixqsee-tuning
