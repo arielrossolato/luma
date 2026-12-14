@@ -24,7 +24,7 @@
 
 Name:           kernel-modules-luma-reatoll
 Version:        7.2.15
-Release:        1.luma.reatoll1.12%{?dist}
+Release:        1.luma.reatoll1.13%{?dist}
 Summary:        Kernel modules for the Realme 6 Pro kernel
 License:        GPL-2.0-only
 URL:            https://gitlab.com/arielrossolato/linux/-/tree/sm7125
@@ -79,10 +79,10 @@ grep -qx kernel/drivers/firmware/qcom/qcom_qseecom.ko $m/modules.builtin
 # Phone-verified audio set from the cumulative tree
 test -f $m/kernel/sound/soc/qcom/qdsp6/q6voice.ko.zst
 sha256sum -c <<'SHAEOF'
-292b09e715af7b4bba476988370a351681ba54881cdf664711e6a372e2236f23  %{buildroot}/usr/lib/modules/%{kver}/kernel/drivers/misc/goodix_fp_tee.ko.zst
-01d41d6282dc64fde04a522b902d46f8cdbaa7432fc1cf7dab5ec2935f05ad01  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/codecs/snd-soc-tfa9874.ko.zst
-5833510a4f199b4071be98dc95b1635c33414218c4a1ecb546413b441996d052  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/qcom/qdsp6/q6asm.ko.zst
-09ca0482389c1f0c6881fcc7e840d52c86d6bd31ead44e2b878f67da7ce08f30  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/qcom/qdsp6/q6voice-common.ko.zst
+af3602fd6e347b4c8cf96a5afd9bb633457e72841bcdb786026e4b217c61e55c  %{buildroot}/usr/lib/modules/%{kver}/kernel/drivers/misc/goodix_fp_tee.ko.zst
+535aa358f5bdf7a34b9ab8e841739ed1b98a9fc19a52305b91257bc3c9368758  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/codecs/snd-soc-tfa9874.ko.zst
+ea71df3d8310404682654b096dc4faa564db0fbaf8e47f7db2d29f93900108e3  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/qcom/qdsp6/q6asm.ko.zst
+ec6d028b7f02bc7ec663da731abb1f1b68a11366f31508b91da101444112a604  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/qcom/qdsp6/q6voice-common.ko.zst
 SHAEOF
 
 %files
@@ -91,6 +91,18 @@ SHAEOF
 /usr/lib/modules/%{kver}/modules.*
 
 %changelog
+* Mon Dec 14 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 7.2.15-1.luma.reatoll1.13
+- K1 log-destruction set, modules only (the kernel image is unchanged):
+  qcom_q6v5 masks the handover IRQ once the handover has already happened
+  (36889 error lines in a single boot before this), wcd937x reference-counts
+  the PDM watchdog IRQs so the "Unbalanced enable for IRQ 219" warning from
+  wcd937x_codec_enable_ear_pa() is gone, and the qdsp6 DBG traces move to
+  dev_dbg (hundreds of lines per stream open). Module-set compile fix
+  carried along: qcom_smbx smb_get_prop_health() returned nothing for an
+  unknown chip generation, which gcc rejects with -Werror=return-type and
+  is a hard build stop for make modules. The %check pins are the bytes of
+  this build.
+
 * Sat Dec 12 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 7.2.15-1.luma.reatoll1.12
 - full-tree rebuild of the sm7125 branch with the samcday qseecom-tee
   series: qseecom firmware layer + TEE driver built in, goodix_fp_tee
