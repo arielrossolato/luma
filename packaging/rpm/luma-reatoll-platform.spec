@@ -69,7 +69,7 @@
 %global debug_package %{nil}
 
 Name:           luma-reatoll-platform
-Version:        0.6.11
+Version:        0.6.12
 Release:        1.luma.1%{?dist}
 Summary:        Realme 6 Pro platform services for Luma
 License:        MIT AND Apache-2.0
@@ -80,7 +80,9 @@ BuildRequires:  systemd-rpm-macros
 Requires:       alsa-utils
 Requires:       bash
 Requires:       bluez
+Requires:       dconf
 Requires:       device-mapper-libs
+Requires:       feedbackd
 Requires:       findutils
 Requires:       geoclue2
 Requires:       gawk
@@ -88,6 +90,7 @@ Requires:       grep
 Requires:       hexagonrpcd
 Requires:       kmod
 Requires:       make-dynpart-mappings
+Requires:       prairie-icon-theme
 Requires:       qrtr
 Requires:       rmtfs
 Requires:       systemd
@@ -117,10 +120,22 @@ verified earpiece and mic mixer recipes, loading the q6voice port
 modules and the tfa9874 amplifier at boot. Installed from the Realme 6
 Pro device repository as a client-side layer.
 
+# Two unlocked system defaults ride with the device, because both describe this
+# phone's hardware and neither is a user preference the image can guess: the
+# feedbackd theme name (the luma.json haptic values tuned on the reatoll motor)
+# and the Prairie icon theme (the lumaui-* symbolic set the shell draws, which
+# Adwaita does not carry; without it a Luma symbolic icon renders as
+# image-missing, which is how the Torch quick toggle showed a white square).
+# %post rebuilds the dconf system database: a file in luma.d/ is only a source
+# file until then.
+
 %prep
 %setup -q -c -T
 tar -xf %{SOURCE0}
 test -f root/usr/sbin/msm-firmware-loader.sh
+test -f root/usr/share/feedbackd/themes/luma.json
+test -f root/etc/dconf/db/luma.d/02-luma-feedbackd
+test -f root/etc/dconf/db/luma.d/03-luma-icons
 
 %build
 
@@ -145,6 +160,14 @@ find %{buildroot} -type f -exec chmod u+rw,go-w,go+rX {} +
 chmod 0600 %{buildroot}%{_sysconfdir}/NetworkManager/system-connections/luma-mobile.nmconnection
 
 %check
+# The two system defaults and the theme they select: the shell reads the
+# feedbackd theme name (haptics) and the icon theme from here, and a file in
+# luma.d/ is only a source file until dconf update compiles it.
+test -f %{buildroot}/usr/share/feedbackd/themes/luma.json
+test -f %{buildroot}/etc/dconf/db/luma.d/02-luma-feedbackd
+test -f %{buildroot}/etc/dconf/db/luma.d/03-luma-icons
+grep -q "theme=.luma." %{buildroot}/etc/dconf/db/luma.d/02-luma-feedbackd
+grep -q "icon-theme=.Prairie." %{buildroot}/etc/dconf/db/luma.d/03-luma-icons
 test -x %{buildroot}/usr/sbin/msm-firmware-loader.sh
 test -f %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 grep -q 'DeviceAllow=/dev/goodix_fp rw' %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
@@ -390,7 +413,19 @@ grep -q 'q6voice_device=2' %{buildroot}%{_sysconfdir}/q6voiced.conf
 test -f %{buildroot}/usr/share/device-realme-reatoll/q6voiced/q6voiced.c
 grep -q '/usr/sbin/luma-call-audio.sh' %{buildroot}/usr/share/device-realme-reatoll/q6voiced/q6voiced.c
 
+%post
+# A file in /etc/dconf/db/luma.d/ reaches gsettings only once the dconf system
+# database is rebuilt: the shell reads the feedbackd theme (reatoll haptics) and
+# the Prairie icon theme from it. Never fail the transaction: without the rebuild
+# the stock defaults stay in place, which is not a broken deployment.
+if command -v dconf >/dev/null 2>&1; then
+  dconf update || printf 'luma-reatoll-platform: dconf update failed, system defaults not applied\n' >&2
+fi
+
 %files
+/usr/share/feedbackd/themes/luma.json
+%config(noreplace) /etc/dconf/db/luma.d/02-luma-feedbackd
+%config(noreplace) /etc/dconf/db/luma.d/03-luma-icons
 %{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 %{_unitdir}/fprintd-heal.service
 %{_unitdir}/fprintd-heal.timer
@@ -516,6 +551,13 @@ grep -q '/usr/sbin/luma-call-audio.sh' %{buildroot}/usr/share/device-realme-reat
 %{_sysconfdir}/systemd/user/luma-app-permissions.service.d/10-luma-person-session.conf
 
 %changelog
+* Mon Dec 14 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.12-1.luma.1
+- The reatoll haptic theme (feedbackd luma.json) and Prairie as the default
+  icon theme, as unlocked dconf defaults, with the dconf system database
+  rebuilt in %post. The shell reads both from there: the theme name drives the
+  motor and Prairie carries the lumaui-* symbols the shell draws (Adwaita does
+  not, so a Luma symbolic icon fell back to image-missing, which is how the
+  Torch quick toggle showed a white square).
 * Sat Dec 12 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.11-1.luma.1
 - fprintd drop-in DeviceAllow for the goodixqsee nodes: the unit's
   own allowlist (usb, spi, hidraw, cros_fp) does not cover misc 10:259
