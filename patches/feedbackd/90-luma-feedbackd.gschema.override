@@ -1,0 +1,5 @@
+# Project Luma: a phone runs the tuned haptic theme, not the upstream default.
+# The luma theme keeps default.json as its parent, so sound and the profiles
+# above quiet come from upstream and only the Vibra* set is Luma's.
+[org.sigxcpu.feedbackd]
+theme='luma'

@@ -25,6 +25,12 @@
         "patches/iio-sensor-proxy/"
       ]
     },
+    "feedbackd": {
+      "recipe": "scripts/packages/build-feedbackd.sh",
+      "paths": [
+        "patches/feedbackd/"
+      ]
+    },
     "cosmic-greeter": {
       "recipe": "scripts/packages/build-cosmic-greeter.sh",
       "paths": [
