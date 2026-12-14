@@ -535,6 +535,7 @@ fi
 %{_unitdir}/qcom-gps.service
 %{_unitdir}/multi-user.target.wants/qcom-gps.service
 %config(noreplace) %{_sysconfdir}/geoclue/conf.d/91-luma-gps.conf
+%config(noreplace) %{_sysconfdir}/geoclue/conf.d/92-luma-maps.conf
 /usr/share/device-realme-reatoll/gnss/gnssmon.c
 /usr/share/device-realme-reatoll/gnss/qraw.c
 /usr/share/device-realme-reatoll/gnss/nmea-sock.c
