@@ -17,6 +17,12 @@
 # console (g_serial) is a module: release boot images carry no console.
 # Release tag: canonical reatoll spelling (one t) since the 1.11
 # rebuild; rpm ordering continues from the installed reatoll1.11.
+# reatoll1.14 (2026-12-15): full-tree rebuild with the CLANG 22.1.8
+# lineage (the compiler that built the proven 1.12 set; the 1.13 gcc
+# 16.2.1 build crash-looped in the bootguard ADSP cycle). Built on
+# calimero from sm7125 HEAD with the q6v5 handover mask reverted;
+# carries the wcd937x PDM IRQ refcount, the qdsp6 dev_dbg demotion and
+# the qcom_smbx compile fix.
 %global kver 7.2.15-luma1-reatoll+
 %global debug_package %{nil}
 %global __strip /bin/true
@@ -24,7 +30,7 @@
 
 Name:           kernel-modules-luma-reatoll
 Version:        7.2.15
-Release:        1.luma.reatoll1.13%{?dist}
+Release:        1.luma.reatoll1.14%{?dist}
 Summary:        Kernel modules for the Realme 6 Pro kernel
 License:        GPL-2.0-only
 URL:            https://gitlab.com/arielrossolato/linux/-/tree/sm7125
@@ -79,10 +85,10 @@ grep -qx kernel/drivers/firmware/qcom/qcom_qseecom.ko $m/modules.builtin
 # Phone-verified audio set from the cumulative tree
 test -f $m/kernel/sound/soc/qcom/qdsp6/q6voice.ko.zst
 sha256sum -c <<'SHAEOF'
-af3602fd6e347b4c8cf96a5afd9bb633457e72841bcdb786026e4b217c61e55c  %{buildroot}/usr/lib/modules/%{kver}/kernel/drivers/misc/goodix_fp_tee.ko.zst
-535aa358f5bdf7a34b9ab8e841739ed1b98a9fc19a52305b91257bc3c9368758  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/codecs/snd-soc-tfa9874.ko.zst
-ea71df3d8310404682654b096dc4faa564db0fbaf8e47f7db2d29f93900108e3  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/qcom/qdsp6/q6asm.ko.zst
-ec6d028b7f02bc7ec663da731abb1f1b68a11366f31508b91da101444112a604  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/qcom/qdsp6/q6voice-common.ko.zst
+c33aa4fcbdd502be5b76883ebd5d87b81f1252ef4340781ad5b5328f36ae2d64  %{buildroot}/usr/lib/modules/%{kver}/kernel/drivers/misc/goodix_fp_tee.ko.zst
+ffcdd462bcd8cbb0bc857753de26dfb07bcf5250219dce7cb928788d03e8c892  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/codecs/snd-soc-tfa9874.ko.zst
+b2f9cf2fc78bcc201aef4c6af01980d60002f48b43f58d04db16b876c6346c77  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/qcom/qdsp6/q6asm.ko.zst
+aa528f94a359d39de219d55d797b03ee25dc604136c0966eea220975cac37056  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/qcom/qdsp6/q6voice-common.ko.zst
 SHAEOF
 
 %files
@@ -91,6 +97,12 @@ SHAEOF
 /usr/lib/modules/%{kver}/modules.*
 
 %changelog
+* Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 7.2.15-1.luma.reatoll1.14
+- Clang-lineage rebuild (clang/LLD 22.1.8, the proven 1.12 compiler):
+  the 1.13 gcc-built set crash-looped on the bootguard ADSP cycle.
+  K1 set minus the q6v5 handover mask (reverted; rework pending):
+  wcd937x PDM IRQ refcount, qdsp6 dev_dbg demotion, qcom_smbx fix.
+- Re-pin the four sha256s to this build's bytes.
 * Mon Dec 14 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 7.2.15-1.luma.reatoll1.13
 - K1 log-destruction set, modules only (the kernel image is unchanged):
   qcom_q6v5 masks the handover IRQ once the handover has already happened
