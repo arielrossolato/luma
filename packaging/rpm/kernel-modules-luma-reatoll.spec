@@ -30,7 +30,7 @@
 
 Name:           kernel-modules-luma-reatoll
 Version:        7.2.15
-Release:        1.luma.reatoll1.16%{?dist}
+Release:        1.luma.reattoll1.17%{?dist}
 Summary:        Kernel modules for the Realme 6 Pro kernel
 License:        GPL-2.0-only
 URL:            https://gitlab.com/arielrossolato/linux/-/tree/sm7125

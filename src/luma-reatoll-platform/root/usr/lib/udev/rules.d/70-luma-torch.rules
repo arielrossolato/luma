@@ -1,0 +1,4 @@
+# Torch: leds-qcom-flash exposes torch mode on the flash node brightness, but
+# 72-feedbackd.rules leaves it in the feedbackd group (sysfs has no uaccess
+# ACL), so the session user cannot drive the Torch quick toggle.
+SUBSYSTEM=="leds", KERNEL=="*:flash", GROUP="wheel", MODE="0664"
