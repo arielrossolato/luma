@@ -30,7 +30,7 @@
 
 Name:           kernel-modules-luma-reatoll
 Version:        7.2.15
-Release:        1.luma.reatoll1.15%{?dist}
+Release:        1.luma.reatoll1.16%{?dist}
 Summary:        Kernel modules for the Realme 6 Pro kernel
 License:        GPL-2.0-only
 URL:            https://gitlab.com/arielrossolato/linux/-/tree/sm7125
@@ -87,7 +87,7 @@ test -f $m/kernel/sound/soc/qcom/qdsp6/q6voice.ko.zst
 sha256sum -c <<'SHAEOF'
 c33aa4fcbdd502be5b76883ebd5d87b81f1252ef4340781ad5b5328f36ae2d64  %{buildroot}/usr/lib/modules/%{kver}/kernel/drivers/misc/goodix_fp_tee.ko.zst
 ffcdd462bcd8cbb0bc857753de26dfb07bcf5250219dce7cb928788d03e8c892  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/codecs/snd-soc-tfa9874.ko.zst
-b2f9cf2fc78bcc201aef4c6af01980d60002f48b43f58d04db16b876c6346c77  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/qcom/qdsp6/q6asm.ko.zst
+9bb1d68ae8efb803df2766d044becae5ceeed482d71ef14d862d929783b21e79  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/qcom/qdsp6/q6asm.ko.zst
 aa528f94a359d39de219d55d797b03ee25dc604136c0966eea220975cac37056  %{buildroot}/usr/lib/modules/%{kver}/kernel/sound/soc/qcom/qdsp6/q6voice-common.ko.zst
 SHAEOF
 
@@ -97,6 +97,15 @@ SHAEOF
 /usr/lib/modules/%{kver}/modules.*
 
 %changelog
+* Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 7.2.15-1.luma.reatoll1.16
+- K2 module fixes: ath10k chan-info invalid-frequency warning demoted to
+  debug on both sites (firmware sends freq-0 survey entries, up to 127
+  lines per boot, harmless), q6asm data-rsp EOS/READ/WRITE message demoted
+  to dev_dbg (benign EOS status 0xa, 18+ per boot). The qcom-wled OVP IRQ
+  pairing fix rides in the boot Image (built-in), not in this RPM.
+- Clean full rebuild after a concurrent-build incident invalidated the
+  first K2 tree; the build is byte-reproducible for untouched sources
+  (goodix, tfa9874, q6voice-common pins unchanged), only q6asm changed.
 * Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 7.2.15-1.luma.reatoll1.15
 - qcom_q6v5 handover IRQ rework (on top of 1.14): the handover IRQ state
   is re-derived from the SMP2P line at attach/prepare via
