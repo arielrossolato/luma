@@ -69,7 +69,7 @@
 %global debug_package %{nil}
 
 Name:           luma-reatoll-platform
-Version:        0.6.15
+Version:        0.6.16
 Release:        1.luma.1%{?dist}
 Summary:        Realme 6 Pro platform services for Luma
 License:        MIT AND Apache-2.0
@@ -574,6 +574,14 @@ fi
 %{_sysconfdir}/systemd/user/luma-app-permissions.service.d/10-luma-person-session.conf
 
 %changelog
+* Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.16-1.luma.1
+- hexagonrpcd-ssc: revert the 0.6.15 ordering change (After=luma-adsp-start,
+  RestartSec 5). The ordering delayed luma-audio-bootguard past the boot-time
+  NTP clock step, so the bootguard's ADSP remoteproc cycle moved from ~49 s
+  (proven safe, 5+ boots) to ~170 s into the running desktop and killed the
+  phone with an external reset on 2/2 boots. Restores the exact 0.6.14 unit.
+  The sns_registry race returns for now; it will be fixed separately without
+  touching the bootguard's firing window.
 * Mon Dec 14 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.15-1.luma.1
 - hexagonrpcd-ssc: order it after luma-adsp-start so the SSC registry is
   published before the fastrpc server attaches (the boot log was full of
