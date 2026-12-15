@@ -30,7 +30,7 @@
 
 Name:           kernel-modules-luma-reatoll
 Version:        7.2.15
-Release:        1.luma.reatoll1.16%{?dist}
+Release:        1.luma.reattoll1.17%{?dist}
 Summary:        Kernel modules for the Realme 6 Pro kernel
 License:        GPL-2.0-only
 URL:            https://gitlab.com/arielrossolato/linux/-/tree/sm7125
@@ -97,6 +97,8 @@ SHAEOF
 /usr/lib/modules/%{kver}/modules.*
 
 %changelog
+* Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 7.2.15-1.luma.reattoll1.17
+- K3: SC_CAMCC_7180 built into the kernel (was a module): the camss genpd attach timed out (-110) because fw_devlink gave up on the camcc GDSC supplier after the 10 s deferred-probe timeout while the camcc module had not loaded yet. Built-in matches GCC/DISPCC/GPUCC 7180 and the reatoll_defconfig intent. camcc_sc7180.ko leaves the payload.
 * Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 7.2.15-1.luma.reatoll1.16
 - K2 module fixes: ath10k chan-info invalid-frequency warning demoted to
   debug on both sites (firmware sends freq-0 survey entries, up to 127
