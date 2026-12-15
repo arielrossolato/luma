@@ -69,8 +69,8 @@
 %global debug_package %{nil}
 
 Name:           luma-reatoll-platform
-Version:        0.6.16
-Release:        2.luma.1%{?dist}
+Version:        0.6.17
+Release:        1.luma.1%{?dist}
 Summary:        Realme 6 Pro platform services for Luma
 License:        MIT AND Apache-2.0
 URL:            https://gitlab.com/arielrossolato/luma/-/tree/device/realme-reatoll
@@ -295,6 +295,16 @@ test -L %{buildroot}%{_unitdir}/sysinit.target.wants/luma-pas-module.service
 
 test -f %{buildroot}%{_unitdir}/iio-sensor-proxy.service.d/50-reatoll-boot.conf
 grep -q 'Restart=always' %{buildroot}%{_unitdir}/iio-sensor-proxy.service.d/50-reatoll-boot.conf
+# kit 0.6.17: sensor readiness gate (sns_registry race), ssc ordering untouched
+test -f %{buildroot}%{_unitdir}/iio-sensor-proxy.service.d/60-reatoll-sensor-ready.conf
+grep -q 'ExecStartPost=/usr/sbin/luma-sensor-ready-check.sh' %{buildroot}%{_unitdir}/iio-sensor-proxy.service.d/60-reatoll-sensor-ready.conf
+grep -q 'StartLimitBurst=20' %{buildroot}%{_unitdir}/iio-sensor-proxy.service.d/60-reatoll-sensor-ready.conf
+test -x %{buildroot}/usr/sbin/luma-sensor-ready-check.sh
+grep -q 'net.hadess.SensorProxy' %{buildroot}/usr/sbin/luma-sensor-ready-check.sh
+! grep -q SECONDS %{buildroot}/usr/sbin/luma-sensor-ready-check.sh
+# bootguard firing window law: hexagonrpcd-ssc must stay byte-identical
+grep -q 'ExecStart=/usr/bin/hexagonrpcd' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service
+! grep -q 'After=.*luma-adsp-start' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service
 grep -q 'ssc-accel' %{buildroot}/usr/lib/udev/rules.d/81-ssc-reatoll-sensors.rules
 test -L %{buildroot}%{_unitdir}/multi-user.target.wants/reatoll-gpu-floor.service
 test -f %{buildroot}/usr/share/alsa/ucm2/Realme/reatoll/HiFi.conf
@@ -481,6 +491,8 @@ fi
 %{_unitdir}/multi-user.target.wants/luma-audio-bootguard.service
 %{_unitdir}/iio-sensor-proxy.service.d/10-reatoll.conf
 %{_unitdir}/iio-sensor-proxy.service.d/50-reatoll-boot.conf
+%{_unitdir}/iio-sensor-proxy.service.d/60-reatoll-sensor-ready.conf
+/usr/sbin/luma-sensor-ready-check.sh
 /usr/lib/modprobe.d/reatoll-sensors.conf
 /usr/lib/modprobe.d/reatoll-bringup.conf
 /usr/lib/udev/rules.d/81-libssc-realme-reatoll.rules
@@ -579,6 +591,16 @@ fi
 %{_sysconfdir}/systemd/user/luma-app-permissions.service.d/10-luma-person-session.conf
 
 %changelog
+* Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.17-1.luma.1
+- Fix the SSC sns_registry boot race without touching the hexagonrpcd-ssc
+  ordering that sets the luma-audio-bootguard firing window (the 0.6.15
+  death): iio-sensor-proxy gains an ExecStartPost readiness check
+  (luma-sensor-ready-check.sh, loop-counter bounded, no bash SECONDS: the
+  NTP clock step would expire a wall-clock deadline) that fails the unit
+  until HasAccelerometer is true, so Restart=always re-enumerates a partial
+  sensor set instead of keeping it for the whole boot; StartLimit raised to
+  300 s / 20 bursts. hexagonrpcd-ssc.service stays byte-identical, pinned
+  in %check.
 * Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.16-2.luma.1
 - Roll the live-verified reatoll config into the kit (drift audit against the
   running phone): geoclue 91 gains the [luma-gps-test] agent, 92 gains the
