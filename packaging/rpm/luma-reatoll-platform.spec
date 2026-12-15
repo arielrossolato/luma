@@ -70,7 +70,7 @@
 
 Name:           luma-reatoll-platform
 Version:        0.6.17
-Release:        1.luma.1%{?dist}
+Release:        2.luma.1%{?dist}
 Summary:        Realme 6 Pro platform services for Luma
 License:        MIT AND Apache-2.0
 URL:            https://gitlab.com/arielrossolato/luma/-/tree/device/realme-reatoll
@@ -302,6 +302,11 @@ grep -q 'StartLimitBurst=20' %{buildroot}%{_unitdir}/iio-sensor-proxy.service.d/
 test -x %{buildroot}/usr/sbin/luma-sensor-ready-check.sh
 grep -q 'net.hadess.SensorProxy' %{buildroot}/usr/sbin/luma-sensor-ready-check.sh
 ! grep -q SECONDS %{buildroot}/usr/sbin/luma-sensor-ready-check.sh
+# 0.6.17-2 regression pin: escaping leaks put literal backslash-quotes in the
+# shipped script, so the gate grep never matched and the unit cycled into the
+# start limit. No backslash may appear in the script; the working pattern pinned.
+! grep -q '\\' %{buildroot}/usr/sbin/luma-sensor-ready-check.sh
+grep -q 'grep -q "true"' %{buildroot}/usr/sbin/luma-sensor-ready-check.sh
 # bootguard firing window law: hexagonrpcd-ssc must stay byte-identical
 grep -q 'ExecStart=/usr/bin/hexagonrpcd' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service
 ! grep -q 'After=.*luma-adsp-start' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service
@@ -591,6 +596,14 @@ fi
 %{_sysconfdir}/systemd/user/luma-app-permissions.service.d/10-luma-person-session.conf
 
 %changelog
+* Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.17-2.luma.1
+- Repair luma-sensor-ready-check.sh: the 0.6.17-1 file shipped literal
+  backslash-quotes (grep -q \"true\" and the echo line), so the readiness gate
+  could never match busctl output and iio-sensor-proxy cycled into its start
+  limit within minutes of boot. Fixed the two lines, added %check regression
+  pins: no backslash anywhere in the script and the exact working grep pattern.
+- Emergency /etc drop-in (70-reatoll-sensor-ready-disable.conf, ExecStartPost
+  reset) that stabilized 0.6.17-1 must be removed once this release is active.
 * Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.17-1.luma.1
 - Fix the SSC sns_registry boot race without touching the hexagonrpcd-ssc
   ordering that sets the luma-audio-bootguard firing window (the 0.6.15

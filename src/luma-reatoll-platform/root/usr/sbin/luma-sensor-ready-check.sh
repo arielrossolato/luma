@@ -16,11 +16,11 @@
 ATTEMPTS=25
 i=0
 while [ "$i" -lt "$ATTEMPTS" ]; do
-  if busctl get-property net.hadess.SensorProxy /net/hadess/SensorProxy net.hadess.SensorProxy HasAccelerometer 2>/dev/null | grep -q \"true\"; then
+  if busctl get-property net.hadess.SensorProxy /net/hadess/SensorProxy net.hadess.SensorProxy HasAccelerometer 2>/dev/null | grep -q "true"; then
     exit 0
   fi
   i=$((i + 1))
   sleep 1
 done
-echo \"luma-sensor-ready: HasAccelerometer still false after ${ATTEMPTS} attempts\" >&2
+echo "luma-sensor-ready: HasAccelerometer still false after ${ATTEMPTS} attempts" >&2
 exit 1
