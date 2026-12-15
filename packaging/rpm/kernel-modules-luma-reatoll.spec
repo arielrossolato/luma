@@ -30,7 +30,7 @@
 
 Name:           kernel-modules-luma-reatoll
 Version:        7.2.15
-Release:        1.luma.reatoll1.14%{?dist}
+Release:        1.luma.reatoll1.15%{?dist}
 Summary:        Kernel modules for the Realme 6 Pro kernel
 License:        GPL-2.0-only
 URL:            https://gitlab.com/arielrossolato/linux/-/tree/sm7125
@@ -97,6 +97,14 @@ SHAEOF
 /usr/lib/modules/%{kver}/modules.*
 
 %changelog
+* Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 7.2.15-1.luma.reatoll1.15
+- qcom_q6v5 handover IRQ rework (on top of 1.14): the handover IRQ state
+  is re-derived from the SMP2P line at attach/prepare via
+  irq_get_irqchip_state(IRQCHIP_STATE_LINE_LEVEL); while the line is
+  asserted the IRQ stays masked and the handover counts as already
+  issued, killing the "already happened" flood (~759 lines/boot on
+  1.14) and the crash-recovery resource-drop death spiral. Only the
+  four qcom_q6v5 modules changed; the four sha256 pins are unchanged.
 * Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 7.2.15-1.luma.reatoll1.14
 - Clang-lineage rebuild (clang/LLD 22.1.8, the proven 1.12 compiler):
   the 1.13 gcc-built set crash-looped on the bootguard ADSP cycle.
