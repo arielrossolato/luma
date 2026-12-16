@@ -1,0 +1,11 @@
+[Unit]
+Description=Luma permanent serial console (ttyGS0) for the silent-wedge hunt
+After=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c "G=/sys/kernel/config/usb_gadget/g1; UDC=$(cat $G/UDC 2>/dev/null); [ -z \"$UDC\"] && UDC=$(ls /sys/class/udc | head -1); [ -n \"$(cat $G/UDC 2>/dev/null)\"] && echo \"\" > $G/UDC; mkdir -p $G/functions/acm.GS0; ln -sf $G/functions/acm.GS0 $G/configs/c.1/; [ -z \"$(cat $G/UDC 2>/dev/null)\"] && echo $UDC > $G/UDC; dmesg -n 4; echo 255 > /proc/sys/kernel/sysrq"
+
+[Install]
+WantedBy=multi-user.target

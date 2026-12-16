@@ -69,7 +69,7 @@
 %global debug_package %{nil}
 
 Name:           luma-reatoll-platform
-Version:        0.6.18
+Version:        0.6.19
 Release:        1.luma.1%{?dist}
 Summary:        Realme 6 Pro platform services for Luma
 License:        MIT AND Apache-2.0
@@ -182,6 +182,18 @@ test -f %{buildroot}%{_unitdir}/luma-watchdog.service
 test -f %{buildroot}%{_unitdir}/luma-watchdog.timer
 test -L %{buildroot}%{_unitdir}/timers.target.wants/luma-watchdog.timer
 test -x %{buildroot}/usr/local/bin/luma-watchdog.sh
+grep -q 'WITNESS' %{buildroot}/usr/local/bin/luma-watchdog.sh
+grep -q 'WLOG-STALL' %{buildroot}/usr/local/bin/luma-watchdog.sh
+grep -q 'timeout -k 2 10 cat' %{buildroot}/usr/local/bin/luma-watchdog.sh
+test -f %{buildroot}%{_unitdir}/luma-serial-console.service
+test -L %{buildroot}%{_unitdir}/multi-user.target.wants/luma-serial-console.service
+if grep -q 'g_serial' %{buildroot}%{_unitdir}/luma-serial-console.service; then exit 1; fi
+grep -q 'dmesg -n 4' %{buildroot}%{_unitdir}/luma-serial-console.service
+grep -q 'LogFilterPatterns=~pos report status' %{buildroot}%{_unitdir}/qcom-gps.service
+test -f %{buildroot}%{_sysconfdir}/systemd/system.conf.d/30-luma-runtime-watchdog.conf
+grep -q '^RuntimeWatchdogSec=30s$' %{buildroot}%{_sysconfdir}/systemd/system.conf.d/30-luma-runtime-watchdog.conf
+test -f %{buildroot}%{_sysconfdir}/systemd/journald.conf.d/50-luma-reatoll-journal-cap.conf
+grep -q '^SystemMaxUse=512M$' %{buildroot}%{_sysconfdir}/systemd/journald.conf.d/50-luma-reatoll-journal-cap.conf
 grep -q 'DeviceAllow=/dev/goodix_fp rw' %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 grep -q 'DeviceAllow=/dev/teepriv0 rw' %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 grep -q 'ReadWritePaths=/var/lib/goodixfp /var/lib/goodixfp-persist /var/lib/goodixfp-misc' %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
@@ -469,6 +481,8 @@ fi
 %{_unitdir}/luma-watchdog.service
 %{_unitdir}/luma-watchdog.timer
 %{_unitdir}/timers.target.wants/luma-watchdog.timer
+%{_unitdir}/luma-serial-console.service
+%{_unitdir}/multi-user.target.wants/luma-serial-console.service
 /usr/local/bin/luma-watchdog.sh
 %{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 %{_unitdir}/fprintd-heal.service
@@ -575,6 +589,8 @@ fi
 # shutdown watchdog: ask the APSS watchdog for a timeout it supports (no runtime wdt)
 %config(noreplace) %{_sysconfdir}/systemd/system.conf.d/10-luma-reboot-watchdog.conf
 %config(noreplace) %{_sysconfdir}/systemd/system.conf.d/20-luma-log-witness.conf
+%config(noreplace) %{_sysconfdir}/systemd/system.conf.d/30-luma-runtime-watchdog.conf
+%config(noreplace) %{_sysconfdir}/systemd/journald.conf.d/50-luma-reatoll-journal-cap.conf
 %config(noreplace) %{_sysconfdir}/systemd/system/sshd.service.d/10-luma-restorecon.conf
 # /home and /srv are ostree symlinks: drop the base rules that only warn about it
 %config(noreplace) %{_sysconfdir}/tmpfiles.d/home.conf
@@ -608,6 +624,23 @@ fi
 %{_sysconfdir}/systemd/user/luma-app-permissions.service.d/10-luma-person-session.conf
 
 %changelog
+* Wed Dec 16 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.19-1.luma.1
+- Wedge #6 (2026-12-16 12:55) caught red-handed by the hung-task detector on
+  the serial console: UFS write-path stall (systemd-journal, auditd and
+  luma-vitals hung in D-state on ext4/jbd2 ftruncate/fsync/fdatasync while
+  the kernel stayed alive). Instrumentation audit fixes:
+- luma-watchdog v4: WITNESS marker to ttyGS0 before any storage I/O,
+  timeout-guarded log append with a WLOG-STALL serial beacon, cheap cgroup
+  scan (one grep, not one fork per cgroup), tail-based tick-gap probe;
+- luma-serial-console.service now ships in the kit: no modprobe g_serial (it
+  stole the UDC from gadget g1 and killed NCM networking every boot), UDC
+  fallback bind so NCM + ACM coexist, dmesg -n 4 (the old -n 7 was a no-op);
+- qcom-gps.service: LogFilterPatterns drops the 1 Hz pos-report journal spam
+  (about 20% of all journal traffic);
+- new drop-in 30-luma-runtime-watchdog.conf: RuntimeWatchdogSec=30s (the
+  APSS WDT 32 kHz/20-bit ceiling is ~32 s) so a full pid-1 freeze recovers
+  via a warm reset that pstore survives;
+- new drop-in 50-luma-reatoll-journal-cap.conf: SystemMaxUse=512M.
 * Wed Dec 16 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.18-1.luma.1
 - Witness and correctness fixes from the three-agent wedge investigation:
 - new drop-in /etc/systemd/system.conf.d/20-luma-log-witness.conf restores

@@ -9,6 +9,10 @@ Type=simple
 ExecStart=/usr/sbin/luma-gps.sh
 Restart=always
 RestartSec=5
+# kit 0.6.19: the 1 Hz "pos report status 1" stream is ~20% of all journal
+# traffic and pure noise for the wedge hunt; drop it at the source. The NMEA
+# socket stream (gnssmon stdout into nmea-sock) is unaffected.
+LogFilterPatterns=~pos report status
 
 [Install]
 WantedBy=multi-user.target

@@ -1,31 +1,50 @@
 #!/bin/sh
-# luma-watchdog v3: NON-BLOCKING wedge witness (replaces v2, 2026-12-13).
+# SPDX-License-Identifier: Apache-2.0
+# luma-watchdog: one read-only snapshot of the health of the running system,
+# appended to /var/log/luma-watchdog.log every 25 s by luma-watchdog.timer.
 #
-# v2 lesson (wedge #3, 2026-12-13 ~14:18 UTC): the tick died with the phone
-# -- last snapshot 14:17:49, the 14:18:15 tick never ran -- so the wedge
-# scope includes the systemd system-timer path, or the tick hung inside its
-# own run (v2 ended with a blocking sync -f, its only blocking call). v3:
-#   - never syncs: appends land in page cache; the power-button reboot is
-#     a clean shutdown (proven wedges #1-#3) and flushes them. Worst case
-#     a battery-pull freeze loses the last <=25 s of entries -- acceptable.
-#   - records its own tick gap: if the previous snapshot header is 40 s to
-#     7 days old, the next tick says so -- timer/scheduler starvation
-#     becomes explicit evidence instead of a silent hole (the >7 d filter
-#     rejects broken-RTC clock-jump artifacts).
-#   - logs the DSI panel DPMS state: wedges #1-#3 all happened with the
-#     screen off; this makes the display-idle correlation testable.
-#   - bounds the log: above 10 MB it keeps the newest 20k lines.
-# All probes are read-only /proc, /sys and ps -- nothing that blocks on a
-# healthy kernel. NOT the journal: journald loses system data to the
-# broken-RTC clock chaos (wedge #2). Native luma-crash-evidence was checked
-# and does not apply here (Intel ACPI BERT decoder; condition unmet on
-# reatoll, and post-mortem, not a live witness).
+# Why this exists: the silent-wedge hunt (laws/stability-remoteproc.md). The
+# phone hard-freezes ~30-60 min after boot with the kernel alive (ping OK) and
+# userspace dead. The journal is NOT a reliable witness on this phone (broken
+# RTC, clock steps, entries vanish), so this file log is the primary witness.
+#
+# v3 (kit <= 0.6.18): per-tick snapshot (date+boot_id, loadavg, PSI, D-state
+# processes, sshd/gdm/gnome-shell state+wchan, frozen cgroups, DSI DPMS state,
+# explicit gap: line when the previous tick is 40 s..7 d old), bounded log
+# (newest 20k lines above 10 MB), NO sync calls.
+#
+# v4 (kit 0.6.19), after wedge #6 was caught red-handed (2026-12-16): the
+# wedge is a UFS write-path stall -- systemd-journal, auditd and luma-vitals
+# all hung in D-state on ext4/jbd2 (ftruncate/fsync/fdatasync waiting on
+# writeback) while the kernel kept printing to the serial console. So:
+#   - a WITNESS marker goes to /dev/ttyGS0 FIRST, before any storage I/O:
+#     the gadget serial path needs no disk, so during a storage stall the
+#     markers keep flowing while the log append dies. Serial markers plus a
+#     dead log = storage stall with userspace alive; both dead = full freeze.
+#     The calimero-side luma-witness-watch alarms on marker age.
+#   - every storage write is timeout-guarded: a stalled append can no longer
+#     hang the tick and silence all later evidence (the timer chain survives).
+#   - the cgroup scan uses one grep over the cgroup.freeze files instead of
+#     one shell fork per cgroup; the tick-gap probe reads the log tail
+#     instead of grepping the whole multi-MB file every 25 s.
 
 LOG=/var/log/luma-watchdog.log
+SNAP=/run/luma-watchdog.snap
+GS=/dev/ttyGS0
 
-# tick-gap detection (v3)
+# --- witness marker on the gadget serial console (NO storage I/O) ---
+# timeout: an undrained ACM must never hang the tick; a failed write is
+# itself diagnostic (gadget down or console stall) and lands in the snapshot.
+mnow=$(date +%s)
+mup=$(cut -d. -f1 /proc/uptime)
+wmark="wmark: ok"
+if ! timeout -k 1 3 sh -c "printf 'WITNESS $mnow $mup\n' > $GS" 2>/dev/null; then
+  wmark="wmark: FAIL (ttyGS0 absent or write blocked)"
+fi
+
+# --- tick-gap detection (v3 semantics, v4 reads only the log tail) ---
 gap=""
-prev=$(grep -a '^--- luma-watchdog' "$LOG" 2>/dev/null | tail -1 | cut -d' ' -f3)
+prev=$(tail -n 30 "$LOG" 2>/dev/null | grep -a '^--- luma-watchdog' | tail -1 | cut -d' ' -f3)
 if [ -n "$prev" ]; then
   p=$(date -d "$prev" +%s 2>/dev/null)
   n=$(date +%s)
@@ -37,6 +56,7 @@ if [ -n "$prev" ]; then
   fi
 fi
 
+# --- build the snapshot on tmpfs (all probes read-only) ---
 {
 echo "--- luma-watchdog $(date -Is) boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
 [ -n "$gap" ] && echo "$gap"
@@ -53,13 +73,23 @@ for p in sshd gdm gnome-shell; do
     echo "proc: $p MISSING"
   fi
 done
-frozen="$(find /sys/fs/cgroup -name cgroup.freeze -exec sh -c 'test "$(cat "$1" 2>/dev/null)" = 1 && echo "$1"' _ {} \; 2>/dev/null | head -5 | tr '\n' ';')"
+frozen="$(find /sys/fs/cgroup -name cgroup.freeze -exec grep -l 1 {} + 2>/dev/null | head -5 | tr '\n' ';')"
 echo "frozen: ${frozen:-none}"
-} >> "$LOG" 2>&1
+echo "$wmark"
+} > "$SNAP" 2>&1
 
-# bound the log: keep the newest 20k lines above 10 MB
+# --- append, timeout-guarded: a UFS stall must not hang the timer chain ---
+if ! timeout -k 2 10 cat "$SNAP" >> "$LOG" 2>/dev/null; then
+  timeout -k 1 3 sh -c "printf 'WLOG-STALL $mup\n' > $GS" 2>/dev/null
+fi
+
+# --- bound the log: keep the newest 20k lines above 10 MB ---
 sz=$(stat -c %s "$LOG" 2>/dev/null || echo 0)
 if [ "$sz" -gt 10485760 ]; then
-  tail -n 20000 "$LOG" > "$LOG.tmp" 2>/dev/null && mv "$LOG.tmp" "$LOG"
+  if timeout -k 2 10 tail -n 20000 "$LOG" > "$LOG.tmp" 2>/dev/null; then
+    mv "$LOG.tmp" "$LOG" 2>/dev/null
+  else
+    rm -f "$LOG.tmp" 2>/dev/null
+  fi
 fi
 # v3: NO sync -- a blocking sync is what could silence the witness (wedge #3).
