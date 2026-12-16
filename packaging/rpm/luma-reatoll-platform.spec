@@ -384,7 +384,8 @@ grep -q 'ccms' %{buildroot}/etc/libcamera/ipa/simple/s5kgw1.yaml
 
 # GNSS (session 54): ADSP LOC via QRTR, nura-parity chain
 test -x %{buildroot}/usr/sbin/gnssmon
-grep -q "static int lps" %{buildroot}/usr/share/device-realme-reatoll/gnss/gnssmon.c
+if grep -q "pos report status" %{buildroot}/usr/share/device-realme-reatoll/gnss/gnssmon.c; then exit 1; fi
+grep -q "nmea silence, restarting" %{buildroot}/usr/share/device-realme-reatoll/gnss/gnssmon.c
 test -x %{buildroot}/usr/sbin/qraw
 test -x %{buildroot}/usr/sbin/nmea-sock
 test -x %{buildroot}/usr/sbin/luma-gps.sh
@@ -600,6 +601,9 @@ fi
 %{_unitdir}/multi-user.target.wants/q6voiced.service
 %{_unitdir}/multi-user.target.wants/luma-audio-amp.service
 %{_unitdir}/sysinit.target.wants/q6voice-modules.service
+%{_unitdir}/luma-uart-wakeup-off.service
+%{_unitdir}/sysinit.target.wants/luma-uart-wakeup-off.service
+/usr/lib/systemd/system-preset/99-luma-reatoll.preset
 %config(noreplace) %{_sysconfdir}/q6voiced.conf
 /usr/share/device-realme-reatoll/q6voiced/q6voiced.c
 
@@ -622,6 +626,11 @@ fi
   is armed but ath10k_snoc does not wake on it. Soak evidence: 5/20 suspend
   cycles clean 2026-12-16 (calimero ~/suspend-soak-*.log); remaining 15
   cycles + incoming-call wake still open.
+- Silence gnssmon debug logging (user decision 2026-12-16, GPS proven
+  end-to-end): drop the cycle/sid, first-NMEA hex dump, inj-time/pos/orbits,
+  engine-state, pos-report and unknown-ind prints; keep only the two
+  self-healing events (nmea silence restart, engine locked recycle).
+  %%check updated: negative pos-report pin + positive silence pin.
 * Wed Dec 16 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.7.0-1.luma.1
 - Instrumentation teardown (wedge hunt closed at proven root cause: UFS
   write-path stall, wedge #6): remove luma-serial-console.service,
