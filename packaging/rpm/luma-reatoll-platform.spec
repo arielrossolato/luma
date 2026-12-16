@@ -194,6 +194,8 @@ test -f %{buildroot}%{_sysconfdir}/systemd/system.conf.d/30-luma-runtime-watchdo
 grep -q '^RuntimeWatchdogSec=30s$' %{buildroot}%{_sysconfdir}/systemd/system.conf.d/30-luma-runtime-watchdog.conf
 test -f %{buildroot}%{_sysconfdir}/systemd/journald.conf.d/50-luma-reatoll-journal-cap.conf
 grep -q '^SystemMaxUse=512M$' %{buildroot}%{_sysconfdir}/systemd/journald.conf.d/50-luma-reatoll-journal-cap.conf
+test -f %{buildroot}%{_sysconfdir}/sysctl.d/99-sysrq-wedge.conf
+grep -q '^kernel.sysrq=255$' %{buildroot}%{_sysconfdir}/sysctl.d/99-sysrq-wedge.conf
 grep -q 'DeviceAllow=/dev/goodix_fp rw' %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 grep -q 'DeviceAllow=/dev/teepriv0 rw' %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 grep -q 'ReadWritePaths=/var/lib/goodixfp /var/lib/goodixfp-persist /var/lib/goodixfp-misc' %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
@@ -594,6 +596,7 @@ fi
 %config(noreplace) %{_sysconfdir}/systemd/system/sshd.service.d/10-luma-restorecon.conf
 # /home and /srv are ostree symlinks: drop the base rules that only warn about it
 %config(noreplace) %{_sysconfdir}/tmpfiles.d/home.conf
+%config(noreplace) %{_sysconfdir}/sysctl.d/99-sysrq-wedge.conf
 /usr/share/device-realme-reatoll/gnss/gnssmon.c
 /usr/share/device-realme-reatoll/gnss/qraw.c
 /usr/share/device-realme-reatoll/gnss/nmea-sock.c
@@ -641,6 +644,8 @@ fi
   APSS WDT 32 kHz/20-bit ceiling is ~32 s) so a full pid-1 freeze recovers
   via a warm reset that pstore survives;
 - new drop-in 50-luma-reatoll-journal-cap.conf: SystemMaxUse=512M.
+- ship the sysrq-255 soak sysctl in the kit (the /etc-only copy did not
+  survive rpm-ostree redeploys).
 * Wed Dec 16 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.18-1.luma.1
 - Witness and correctness fixes from the three-agent wedge investigation:
 - new drop-in /etc/systemd/system.conf.d/20-luma-log-witness.conf restores
