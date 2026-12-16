@@ -69,7 +69,7 @@
 %global debug_package %{nil}
 
 Name:           luma-reatoll-platform
-Version:        0.6.19
+Version:        0.6.20
 Release:        1.luma.1%{?dist}
 Summary:        Realme 6 Pro platform services for Luma
 License:        MIT AND Apache-2.0
@@ -181,14 +181,15 @@ test -f %{buildroot}%{_unitdir}/fprintd.service.d/52-reatoll-goodixqsee-tuning.c
 test -f %{buildroot}%{_unitdir}/luma-watchdog.service
 test -f %{buildroot}%{_unitdir}/luma-watchdog.timer
 test -L %{buildroot}%{_unitdir}/timers.target.wants/luma-watchdog.timer
-test -x %{buildroot}/usr/local/bin/luma-watchdog.sh
-grep -q 'WITNESS' %{buildroot}/usr/local/bin/luma-watchdog.sh
-grep -q 'WLOG-STALL' %{buildroot}/usr/local/bin/luma-watchdog.sh
-grep -q 'timeout -k 2 10 cat' %{buildroot}/usr/local/bin/luma-watchdog.sh
+test -x %{buildroot}/usr/libexec/luma-watchdog.sh
+grep -q 'WITNESS' %{buildroot}/usr/libexec/luma-watchdog.sh
+grep -q 'WLOG-STALL' %{buildroot}/usr/libexec/luma-watchdog.sh
+grep -q 'timeout -k 2 10 cat' %{buildroot}/usr/libexec/luma-watchdog.sh
 test -f %{buildroot}%{_unitdir}/luma-serial-console.service
 test -L %{buildroot}%{_unitdir}/multi-user.target.wants/luma-serial-console.service
 if grep -q 'g_serial' %{buildroot}%{_unitdir}/luma-serial-console.service; then exit 1; fi
 grep -q 'dmesg -n 4' %{buildroot}%{_unitdir}/luma-serial-console.service
+grep -q "echo ''" %{buildroot}%{_unitdir}/luma-serial-console.service
 grep -q 'LogFilterPatterns=~pos report status' %{buildroot}%{_unitdir}/qcom-gps.service
 test -f %{buildroot}%{_sysconfdir}/systemd/system.conf.d/30-luma-runtime-watchdog.conf
 grep -q '^RuntimeWatchdogSec=30s$' %{buildroot}%{_sysconfdir}/systemd/system.conf.d/30-luma-runtime-watchdog.conf
@@ -485,7 +486,7 @@ fi
 %{_unitdir}/timers.target.wants/luma-watchdog.timer
 %{_unitdir}/luma-serial-console.service
 %{_unitdir}/multi-user.target.wants/luma-serial-console.service
-/usr/local/bin/luma-watchdog.sh
+/usr/libexec/luma-watchdog.sh
 %{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 %{_unitdir}/fprintd-heal.service
 %{_unitdir}/fprintd-heal.timer
@@ -627,6 +628,21 @@ fi
 %{_sysconfdir}/systemd/user/luma-app-permissions.service.d/10-luma-person-session.conf
 
 %changelog
+* Wed Dec 16 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.20-1.luma.1
+- Fix two 0.6.19 deployment bugs found on the first 0.6.19 boot:
+- luma-serial-console.service: the ExecStart shell tests were missing a space
+  before the closing bracket (sh: missing bracket, three times), so the UDC
+  unbind never ran and the ACM link into the still-bound gadget failed with
+  EINVAL: no ttyGS0, no ttyACM0 on the host, witness chain down. Rewritten
+  test-free with single-quoted args: zero backslash escapes anywhere in the
+  unit (escaping-leak law), unconditional unbind, add acm.GS0, rebind.
+  Verified live on the phone (g1 = ncm + acm bound, ttyGS0 up, WITNESS
+  markers flowing) before shipping.
+- luma-watchdog.sh moved from /usr/local/bin to /usr/libexec: on ostree
+  /usr/local is a symlink to /var/usrlocal, so kit deploys never update
+  files there (the phone kept running watchdog v3 after the 0.6.19 deploy,
+  zero WITNESS markers until the v4 script was pushed manually).
+  /usr/libexec is a real /usr path and layers correctly.
 * Wed Dec 16 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.19-1.luma.1
 - Wedge #6 (2026-12-16 12:55) caught red-handed by the hung-task detector on
   the serial console: UFS write-path stall (systemd-journal, auditd and
