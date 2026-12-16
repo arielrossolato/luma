@@ -69,7 +69,7 @@
 %global debug_package %{nil}
 
 Name:           luma-reatoll-platform
-Version:        0.6.21
+Version:        0.7.0
 Release:        1.luma.1%{?dist}
 Summary:        Realme 6 Pro platform services for Luma
 License:        MIT AND Apache-2.0
@@ -153,7 +153,6 @@ ln -s ../q6voice-modules.service %{buildroot}%{_unitdir}/sysinit.target.wants/q6
 ln -s ../luma-qrtr-smd.service %{buildroot}%{_unitdir}/sysinit.target.wants/luma-qrtr-smd.service
 install -d %{buildroot}%{_unitdir}/graphical.target.wants %{buildroot}%{_unitdir}/timers.target.wants
 ln -s ../fprintd-heal.timer %{buildroot}%{_unitdir}/timers.target.wants/fprintd-heal.timer
-ln -s ../luma-watchdog.timer %{buildroot}%{_unitdir}/timers.target.wants/luma-watchdog.timer
 ln -s ../luma-greeter-data-dir.service %{buildroot}%{_unitdir}/graphical.target.wants/luma-greeter-data-dir.service
 find %{buildroot} -type d -exec chmod 00755 {} +
 find %{buildroot} -type f -exec chmod u+rw,go-w,go+rX {} +
@@ -178,26 +177,11 @@ grep -q "icon-theme=.Prairie." %{buildroot}/etc/dconf/db/luma.d/03-luma-icons
 test -x %{buildroot}/usr/sbin/msm-firmware-loader.sh
 test -f %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 test -f %{buildroot}%{_unitdir}/fprintd.service.d/52-reatoll-goodixqsee-tuning.conf
-test -f %{buildroot}%{_unitdir}/luma-watchdog.service
-test -f %{buildroot}%{_unitdir}/luma-watchdog.timer
-test -L %{buildroot}%{_unitdir}/timers.target.wants/luma-watchdog.timer
-test -x %{buildroot}/usr/libexec/luma-watchdog.sh
-grep -q 'WITNESS' %{buildroot}/usr/libexec/luma-watchdog.sh
-grep -q 'WLOG-STALL' %{buildroot}/usr/libexec/luma-watchdog.sh
-grep -q 'no-ttyGS0' %{buildroot}/usr/libexec/luma-watchdog.sh
-grep -q 'timeout -k 2 10 cat' %{buildroot}/usr/libexec/luma-watchdog.sh
-test -f %{buildroot}%{_unitdir}/luma-serial-console.service
-test -L %{buildroot}%{_unitdir}/multi-user.target.wants/luma-serial-console.service
-if grep -q 'g_serial' %{buildroot}%{_unitdir}/luma-serial-console.service; then exit 1; fi
-grep -q 'dmesg -n 4' %{buildroot}%{_unitdir}/luma-serial-console.service
-grep -q "echo ''" %{buildroot}%{_unitdir}/luma-serial-console.service
-grep -q 'LogFilterPatterns=~pos report status' %{buildroot}%{_unitdir}/qcom-gps.service
 test -f %{buildroot}%{_sysconfdir}/systemd/system.conf.d/30-luma-runtime-watchdog.conf
+if grep -q LogFilterPatterns %{buildroot}%{_unitdir}/qcom-gps.service; then exit 1; fi
 grep -q '^RuntimeWatchdogSec=30s$' %{buildroot}%{_sysconfdir}/systemd/system.conf.d/30-luma-runtime-watchdog.conf
 test -f %{buildroot}%{_sysconfdir}/systemd/journald.conf.d/50-luma-reatoll-journal-cap.conf
 grep -q '^SystemMaxUse=512M$' %{buildroot}%{_sysconfdir}/systemd/journald.conf.d/50-luma-reatoll-journal-cap.conf
-test -f %{buildroot}%{_sysconfdir}/sysctl.d/99-sysrq-wedge.conf
-grep -q '^kernel.sysrq=255$' %{buildroot}%{_sysconfdir}/sysctl.d/99-sysrq-wedge.conf
 grep -q 'DeviceAllow=/dev/goodix_fp rw' %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 grep -q 'DeviceAllow=/dev/teepriv0 rw' %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 grep -q 'ReadWritePaths=/var/lib/goodixfp /var/lib/goodixfp-persist /var/lib/goodixfp-misc' %{buildroot}%{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
@@ -390,9 +374,6 @@ grep -qF 'cat "$$r/name"' %{buildroot}%{_unitdir}/rproc-adsp-recovery-off.servic
 grep -qF 'echo disabled > "$$r/recovery"' %{buildroot}%{_unitdir}/rproc-adsp-recovery-off.service
 if grep -qE '^[^#]*remoteproc[0-9]' %{buildroot}%{_unitdir}/rproc-adsp-recovery-off.service; then exit 1; fi
 test -L %{buildroot}%{_unitdir}/multi-user.target.wants/rproc-adsp-recovery-off.service
-test -f %{buildroot}%{_sysconfdir}/systemd/system.conf.d/20-luma-log-witness.conf
-grep -q '^LogTarget=journal$' %{buildroot}%{_sysconfdir}/systemd/system.conf.d/20-luma-log-witness.conf
-grep -q '^LogLevel=info$' %{buildroot}%{_sysconfdir}/systemd/system.conf.d/20-luma-log-witness.conf
 if grep -q 'blacklist qcom_camss' %{buildroot}/usr/lib/modprobe.d/reatoll-bringup.conf; then exit 1; fi
 if grep -q 'blacklist s5kjn1' %{buildroot}/usr/lib/modprobe.d/reatoll-bringup.conf; then exit 1; fi
 for f in imx471 gc8054 s5kgw1 s5k3m5 gc2375h hi846; do
@@ -403,6 +384,7 @@ grep -q 'ccms' %{buildroot}/etc/libcamera/ipa/simple/s5kgw1.yaml
 
 # GNSS (session 54): ADSP LOC via QRTR, nura-parity chain
 test -x %{buildroot}/usr/sbin/gnssmon
+grep -q "static int lps" %{buildroot}/usr/share/device-realme-reatoll/gnss/gnssmon.c
 test -x %{buildroot}/usr/sbin/qraw
 test -x %{buildroot}/usr/sbin/nmea-sock
 test -x %{buildroot}/usr/sbin/luma-gps.sh
@@ -482,12 +464,6 @@ fi
 %config(noreplace) /etc/dconf/db/luma.d/02-luma-feedbackd
 %config(noreplace) /etc/dconf/db/luma.d/03-luma-icons
 %{_unitdir}/fprintd.service.d/52-reatoll-goodixqsee-tuning.conf
-%{_unitdir}/luma-watchdog.service
-%{_unitdir}/luma-watchdog.timer
-%{_unitdir}/timers.target.wants/luma-watchdog.timer
-%{_unitdir}/luma-serial-console.service
-%{_unitdir}/multi-user.target.wants/luma-serial-console.service
-/usr/libexec/luma-watchdog.sh
 %{_unitdir}/fprintd.service.d/50-reatoll-goodixfp.conf
 %{_unitdir}/fprintd-heal.service
 %{_unitdir}/fprintd-heal.timer
@@ -592,13 +568,11 @@ fi
 %{_sysconfdir}/localtime
 # shutdown watchdog: ask the APSS watchdog for a timeout it supports (no runtime wdt)
 %config(noreplace) %{_sysconfdir}/systemd/system.conf.d/10-luma-reboot-watchdog.conf
-%config(noreplace) %{_sysconfdir}/systemd/system.conf.d/20-luma-log-witness.conf
 %config(noreplace) %{_sysconfdir}/systemd/system.conf.d/30-luma-runtime-watchdog.conf
 %config(noreplace) %{_sysconfdir}/systemd/journald.conf.d/50-luma-reatoll-journal-cap.conf
 %config(noreplace) %{_sysconfdir}/systemd/system/sshd.service.d/10-luma-restorecon.conf
 # /home and /srv are ostree symlinks: drop the base rules that only warn about it
 %config(noreplace) %{_sysconfdir}/tmpfiles.d/home.conf
-%config(noreplace) %{_sysconfdir}/sysctl.d/99-sysrq-wedge.conf
 /usr/share/device-realme-reatoll/gnss/gnssmon.c
 /usr/share/device-realme-reatoll/gnss/qraw.c
 /usr/share/device-realme-reatoll/gnss/nmea-sock.c
@@ -629,6 +603,21 @@ fi
 %{_sysconfdir}/systemd/user/luma-app-permissions.service.d/10-luma-person-session.conf
 
 %changelog
+* Wed Dec 16 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.7.0-1.luma.1
+- Instrumentation teardown (wedge hunt closed at proven root cause: UFS
+  write-path stall, wedge #6): remove luma-serial-console.service,
+  luma-watchdog v4 (service, timer, /usr/libexec/luma-watchdog.sh),
+  99-sysrq-wedge.conf and 20-luma-log-witness.conf.
+- Fix the reason instead of filtering the symptom: gnssmon now logs the
+  pos-report status only on CHANGE (it was 1 Hz, ~20% of all journal
+  traffic), so the qcom-gps LogFilterPatterns override is gone. The
+  phone-side /etc/systemd/system.conf drift (LogTarget=kmsg,
+  LogLevel=debug) is deleted at deploy; systemd defaults (journal/info)
+  apply, making the log-witness drop-in redundant.
+- Kept by decision: 30-luma-runtime-watchdog.conf (RuntimeWatchdogSec=30s
+  unattended-recovery safety net; stale pstore comment fixed) and
+  50-luma-reatoll-journal-cap.conf (SystemMaxUse=512M until the base
+  ships a phone-sensible cap).
 * Wed Dec 16 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.21-1.luma.1
 - luma-watchdog v4.1: guard the WITNESS marker write with a character-device
   test. On 0.6.19/0.6.20 boots the initramfs gadget carries NCM only, so

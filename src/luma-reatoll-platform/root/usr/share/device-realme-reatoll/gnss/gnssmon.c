@@ -85,7 +85,7 @@ int main(int c, char** v){
         }
         else if(mid==0x29){ fprintf(stderr,"inj-orbits-req: xtra unavailable\n"); }
         else if(mid==0x2b){ int es=-1; if(tlv_get(buf,r,1,&vl,&vv)&&vl>=4) memcpy(&es,vv,4); fprintf(stderr,"engine state %d\n",es); }
-        else if(mid==0x24){ int ps=-1; if(tlv_get(buf,r,1,&vl,&vv)&&vl>=1) ps=vv[0]; fprintf(stderr,"pos report status %d\n",ps); if(ps==7){ fprintf(stderr,"engine locked, recycling\n"); break; } }
+        else if(mid==0x24){ int ps=-1; static int lps=-2; if(tlv_get(buf,r,1,&vl,&vv)&&vl>=1) ps=vv[0]; if(ps!=lps){ fprintf(stderr,"pos report status %d\n",ps); lps=ps; } if(ps==7){ fprintf(stderr,"engine locked, recycling\n"); break; } }
         else if(mid==0x25){ }
         else { fprintf(stderr,"ind 0x%04x\n",mid); }
       }
