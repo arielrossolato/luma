@@ -69,7 +69,7 @@
 %global debug_package %{nil}
 
 Name:           luma-reatoll-platform
-Version:        0.7.0
+Version:        0.7.1
 Release:        1.luma.1%{?dist}
 Summary:        Realme 6 Pro platform services for Luma
 License:        MIT AND Apache-2.0
@@ -450,6 +450,14 @@ grep -q 'q6voice_device=2' %{buildroot}%{_sysconfdir}/q6voiced.conf
 test -f %{buildroot}/usr/share/device-realme-reatoll/q6voiced/q6voiced.c
 grep -q '/usr/sbin/luma-call-audio.sh' %{buildroot}/usr/share/device-realme-reatoll/q6voiced/q6voiced.c
 
+# suspend enablement made permanent (user decision 2026-12-16)
+test -f %{buildroot}%{_unitdir}/luma-uart-wakeup-off.service
+test -L %{buildroot}%{_unitdir}/sysinit.target.wants/luma-uart-wakeup-off.service
+grep -q '88c000.serial' %{buildroot}%{_unitdir}/luma-uart-wakeup-off.service
+grep -q 'WantedBy=sysinit.target' %{buildroot}%{_unitdir}/luma-uart-wakeup-off.service
+test -f %{buildroot}/usr/lib/systemd/system-preset/99-luma-reatoll.preset
+grep -q '^disable nosuspend.service$' %{buildroot}/usr/lib/systemd/system-preset/99-luma-reatoll.preset
+
 %post
 # A file in /etc/dconf/db/luma.d/ reaches gsettings only once the dconf system
 # database is rebuilt: the shell reads the feedbackd theme (reatoll haptics) and
@@ -603,6 +611,17 @@ fi
 %{_sysconfdir}/systemd/user/luma-app-permissions.service.d/10-luma-person-session.conf
 
 %changelog
+* Wed Dec 16 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.7.1-1.luma.1
+- Suspend enablement made permanent (user decision 2026-12-16): new
+  luma-uart-wakeup-off.service (sysinit.target.wants) disables the
+  88c000.serial UART wakeup at every boot - wake IRQ 144 (msmgpio 41,
+  88c000.serial:wakeup) fired ~0.5-1.2 s after every s2idle entry and woke
+  the phone instantly; new preset 99-luma-reatoll.preset keeps
+  nosuspend.service disabled so sleep is never blocked on this device.
+  Wake path is the power button (pwrkey wakeup enabled); WoWLAN magic-packet
+  is armed but ath10k_snoc does not wake on it. Soak evidence: 5/20 suspend
+  cycles clean 2026-12-16 (calimero ~/suspend-soak-*.log); remaining 15
+  cycles + incoming-call wake still open.
 * Wed Dec 16 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.7.0-1.luma.1
 - Instrumentation teardown (wedge hunt closed at proven root cause: UFS
   write-path stall, wedge #6): remove luma-serial-console.service,
