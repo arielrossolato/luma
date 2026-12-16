@@ -16,7 +16,11 @@
 # so the first boot works before this package layers. The USB serial
 # console (g_serial) is a module: release boot images carry no console.
 # Release tag: canonical reatoll spelling (one t) since the 1.11
-# rebuild; rpm ordering continues from the installed reatoll1.11.
+# rebuild. reattoll1.17 (this spec) and reattoll1.18 (the calimero
+# build-tree copy) were double-t typo drift that shipped; reatoll1.19
+# restores the canonical tag. rpmvercmp ranks reatoll BELOW reattoll,
+# so module deploys keep the explicit remove+install flow
+# (rpm-ostree install --uninstall=kernel-modules-luma-reatoll).
 # reatoll1.14 (2026-12-15): full-tree rebuild with the CLANG 22.1.8
 # lineage (the compiler that built the proven 1.12 set; the 1.13 gcc
 # 16.2.1 build crash-looped in the bootguard ADSP cycle). Built on
@@ -30,7 +34,7 @@
 
 Name:           kernel-modules-luma-reatoll
 Version:        7.2.15
-Release:        1.luma.reattoll1.17%{?dist}
+Release:        1.luma.reatoll1.19%{?dist}
 Summary:        Kernel modules for the Realme 6 Pro kernel
 License:        GPL-2.0-only
 URL:            https://gitlab.com/arielrossolato/linux/-/tree/sm7125
@@ -97,6 +101,8 @@ SHAEOF
 /usr/lib/modules/%{kver}/modules.*
 
 %changelog
+* Wed Dec 16 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 7.2.15-1.luma.reatoll1.19
+- Restore the canonical one-t reatoll release tag: reattoll1.17 (this spec) and reattoll1.18 (calimero build-tree copy) were double-t typo drift that shipped. Payload note: unchanged since reattoll1.18 (kernel 1.19 touched built-in msm_drm only); reatoll1.19 is the canonical continuation for the next module build.
 * Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 7.2.15-1.luma.reattoll1.17
 - K3: SC_CAMCC_7180 built into the kernel (was a module): the camss genpd attach timed out (-110) because fw_devlink gave up on the camcc GDSC supplier after the 10 s deferred-probe timeout while the camcc module had not loaded yet. Built-in matches GCC/DISPCC/GPUCC 7180 and the reatoll_defconfig intent. camcc_sc7180.ko leaves the payload.
 * Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 7.2.15-1.luma.reatoll1.16
