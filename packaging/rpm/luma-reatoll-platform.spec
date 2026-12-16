@@ -69,8 +69,8 @@
 %global debug_package %{nil}
 
 Name:           luma-reatoll-platform
-Version:        0.6.17
-Release:        2.luma.1%{?dist}
+Version:        0.6.18
+Release:        1.luma.1%{?dist}
 Summary:        Realme 6 Pro platform services for Luma
 License:        MIT AND Apache-2.0
 URL:            https://gitlab.com/arielrossolato/luma/-/tree/device/realme-reatoll
@@ -161,6 +161,12 @@ find %{buildroot} -type f -exec chmod u+rw,go-w,go+rX {} +
 chmod 0600 %{buildroot}%{_sysconfdir}/NetworkManager/system-connections/luma-mobile.nmconnection
 
 %check
+# rpm does not errexit build sections: without set -e a failing
+# mid-script pin was silently swallowed (proof: 0.6.2..0.6.17-2 shipped
+# with the bootguard comment tripping its own remoteproc[0-9] pin).
+# Negative pins must use the if/exit form: the shell ! exemption keeps
+# bare "! grep" from ever failing the build even under set -e.
+set -e
 # The two system defaults and the theme they select: the shell reads the
 # feedbackd theme name (haptics) and the icon theme from here, and a file in
 # luma.d/ is only a source file until dconf update compiles it.
@@ -195,16 +201,16 @@ test -L %{buildroot}%{_unitdir}/multi-user.target.wants/hexagonrpcd-ssc.service
 test ! -e %{buildroot}%{_unitdir}/multi-user.target.wants/pd-mapper.service
 test ! -e %{buildroot}%{_unitdir}/multi-user.target.wants/hexagonrpcd-adsp-sensorspd.service
 grep -q 'After=.*luma-modem-bringup.service' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service
-! grep -q 'modprobe' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service
-! grep -q 'remoteproc-quiet' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service
+if grep -q 'modprobe' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service; then exit 1; fi
+if grep -q 'remoteproc-quiet' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service; then exit 1; fi
 grep -q 'luma-ssc-layout.sh' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service
 grep -q 'ExecStart=/usr/bin/hexagonrpcd' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service
-! grep -qE 'Requires=.*\.mount|After=.*\.mount' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service
+if grep -qE 'Requires=.*\.mount|After=.*\.mount' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service; then exit 1; fi
 test -x %{buildroot}/usr/sbin/luma-ssc-layout.sh
 test -x %{buildroot}/usr/sbin/luma-audio-bootguard.sh
 grep -q 'adsp' %{buildroot}/usr/sbin/luma-audio-bootguard.sh
 grep -q 'modprobe qrtr_smd' %{buildroot}/usr/sbin/luma-audio-bootguard.sh
-! grep -qE 'remoteproc[0-9]' %{buildroot}/usr/sbin/luma-audio-bootguard.sh
+if grep -qE '^[^#]*remoteproc[0-9]' %{buildroot}/usr/sbin/luma-audio-bootguard.sh; then exit 1; fi
 test -f %{buildroot}%{_unitdir}/luma-audio-bootguard.service
 test -L %{buildroot}%{_unitdir}/multi-user.target.wants/luma-audio-bootguard.service
 
@@ -240,7 +246,7 @@ grep -q 'Restart=on-failure' %{buildroot}%{_unitdir}/ModemManager.service.d/10-r
 test -x %{buildroot}/usr/sbin/rmtfs-reatoll
 grep -q oppostanvbk %{buildroot}/usr/sbin/rmtfs-reatoll
 grep -q oppodycnvbk %{buildroot}/usr/sbin/rmtfs-reatoll
-! grep -q oem_stanvbk %{buildroot}/usr/sbin/rmtfs-reatoll
+if grep -q oem_stanvbk %{buildroot}/usr/sbin/rmtfs-reatoll; then exit 1; fi
 test -f %{buildroot}%{_unitdir}/rmtfs.service.d/10-oppostanvbk.conf
 grep -q 'rmtfs-reatoll -P -s -v' %{buildroot}%{_unitdir}/rmtfs.service.d/10-oppostanvbk.conf
 # session-52 instrumented rmtfs: oem shadow + RMTFS_OEM_WRITABLE escape hatch
@@ -301,15 +307,15 @@ grep -q 'ExecStartPost=/usr/sbin/luma-sensor-ready-check.sh' %{buildroot}%{_unit
 grep -q 'StartLimitBurst=20' %{buildroot}%{_unitdir}/iio-sensor-proxy.service.d/60-reatoll-sensor-ready.conf
 test -x %{buildroot}/usr/sbin/luma-sensor-ready-check.sh
 grep -q 'net.hadess.SensorProxy' %{buildroot}/usr/sbin/luma-sensor-ready-check.sh
-! grep -q SECONDS %{buildroot}/usr/sbin/luma-sensor-ready-check.sh
+if grep -qE '^[^#]*SECONDS' %{buildroot}/usr/sbin/luma-sensor-ready-check.sh; then exit 1; fi
 # 0.6.17-2 regression pin: escaping leaks put literal backslash-quotes in the
 # shipped script, so the gate grep never matched and the unit cycled into the
 # start limit. No backslash may appear in the script; the working pattern pinned.
-! grep -q '\\' %{buildroot}/usr/sbin/luma-sensor-ready-check.sh
+if grep -q '\\' %{buildroot}/usr/sbin/luma-sensor-ready-check.sh; then exit 1; fi
 grep -q 'grep -q "true"' %{buildroot}/usr/sbin/luma-sensor-ready-check.sh
 # bootguard firing window law: hexagonrpcd-ssc must stay byte-identical
 grep -q 'ExecStart=/usr/bin/hexagonrpcd' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service
-! grep -q 'After=.*luma-adsp-start' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service
+if grep -q 'After=.*luma-adsp-start' %{buildroot}%{_unitdir}/hexagonrpcd-ssc.service; then exit 1; fi
 grep -q 'ssc-accel' %{buildroot}/usr/lib/udev/rules.d/81-ssc-reatoll-sensors.rules
 test -L %{buildroot}%{_unitdir}/multi-user.target.wants/reatoll-gpu-floor.service
 test -f %{buildroot}/usr/share/alsa/ucm2/Realme/reatoll/HiFi.conf
@@ -358,16 +364,21 @@ grep -q 'restorecon -R /var/roothome/.ssh' %{buildroot}%{_sysconfdir}/systemd/sy
 
 test -x %{buildroot}/usr/sbin/luma-camera-bringup.sh
 grep -q 'bu64253 qcom-camss' %{buildroot}/usr/sbin/luma-camera-bringup.sh
-! grep -q 'insmod' %{buildroot}/usr/sbin/luma-camera-bringup.sh
+if grep -q 'insmod' %{buildroot}/usr/sbin/luma-camera-bringup.sh; then exit 1; fi
 grep -q 'power/control' %{buildroot}/usr/sbin/luma-camera-bringup.sh
 test -f %{buildroot}%{_unitdir}/luma-camera-bringup.service
 grep -q 'ExecStart=/usr/sbin/luma-camera-bringup.sh' %{buildroot}%{_unitdir}/luma-camera-bringup.service
 test -L %{buildroot}%{_unitdir}/multi-user.target.wants/luma-camera-bringup.service
 test -f %{buildroot}%{_unitdir}/rproc-adsp-recovery-off.service
-grep -q 'remoteproc2/recovery' %{buildroot}%{_unitdir}/rproc-adsp-recovery-off.service
+grep -qF 'cat "$$r/name"' %{buildroot}%{_unitdir}/rproc-adsp-recovery-off.service
+grep -qF 'echo disabled > "$$r/recovery"' %{buildroot}%{_unitdir}/rproc-adsp-recovery-off.service
+if grep -qE '^[^#]*remoteproc[0-9]' %{buildroot}%{_unitdir}/rproc-adsp-recovery-off.service; then exit 1; fi
 test -L %{buildroot}%{_unitdir}/multi-user.target.wants/rproc-adsp-recovery-off.service
-! grep -q 'blacklist qcom_camss' %{buildroot}/usr/lib/modprobe.d/reatoll-bringup.conf
-! grep -q 'blacklist s5kjn1' %{buildroot}/usr/lib/modprobe.d/reatoll-bringup.conf
+test -f %{buildroot}%{_sysconfdir}/systemd/system.conf.d/20-luma-log-witness.conf
+grep -q '^LogTarget=journal$' %{buildroot}%{_sysconfdir}/systemd/system.conf.d/20-luma-log-witness.conf
+grep -q '^LogLevel=info$' %{buildroot}%{_sysconfdir}/systemd/system.conf.d/20-luma-log-witness.conf
+if grep -q 'blacklist qcom_camss' %{buildroot}/usr/lib/modprobe.d/reatoll-bringup.conf; then exit 1; fi
+if grep -q 'blacklist s5kjn1' %{buildroot}/usr/lib/modprobe.d/reatoll-bringup.conf; then exit 1; fi
 for f in imx471 gc8054 s5kgw1 s5k3m5 gc2375h hi846; do
   test -f %{buildroot}/etc/libcamera/ipa/simple/$f.yaml
 done
@@ -412,7 +423,7 @@ test -L %{buildroot}%{_unitdir}/multi-user.target.wants/luma-bt-addr.service
 test -x %{buildroot}/usr/sbin/q6voiced
 grep -aq '/usr/sbin/luma-call-audio.sh up' %{buildroot}/usr/sbin/q6voiced
 grep -aq '/usr/sbin/luma-call-audio.sh down' %{buildroot}/usr/sbin/q6voiced
-! grep -aq '/usr/local' %{buildroot}/usr/sbin/q6voiced
+if grep -aq '/usr/local' %{buildroot}/usr/sbin/q6voiced; then exit 1; fi
 test -x %{buildroot}/usr/sbin/luma-call-audio.sh
 grep -q 'RX_CODEC_DMA_RX_0 Voice Mixer VoiceMMode1' %{buildroot}/usr/sbin/luma-call-audio.sh
 grep -q 'TX_CODEC_DMA_TX_3' %{buildroot}/usr/sbin/luma-call-audio.sh
@@ -423,7 +434,7 @@ grep -q 'q6voice_dai' %{buildroot}/usr/sbin/q6voice-modules.sh
 grep -q 'modprobe q6afe' %{buildroot}/usr/sbin/q6voice-modules.sh
 grep -q 'modprobe q6core' %{buildroot}/usr/sbin/q6voice-modules.sh
 grep -q 'q6afe' %{buildroot}/usr/sbin/q6voice-modules.sh
-! grep -q 'mods-preport' %{buildroot}/usr/sbin/q6voice-modules.sh
+if grep -q 'mods-preport' %{buildroot}/usr/sbin/q6voice-modules.sh; then exit 1; fi
 test -f %{buildroot}%{_unitdir}/q6voiced.service
 grep -q 'ExecStart=/usr/sbin/q6voiced' %{buildroot}%{_unitdir}/q6voiced.service
 grep -q 'EnvironmentFile=/etc/q6voiced.conf' %{buildroot}%{_unitdir}/q6voiced.service
@@ -563,6 +574,7 @@ fi
 %{_sysconfdir}/localtime
 # shutdown watchdog: ask the APSS watchdog for a timeout it supports (no runtime wdt)
 %config(noreplace) %{_sysconfdir}/systemd/system.conf.d/10-luma-reboot-watchdog.conf
+%config(noreplace) %{_sysconfdir}/systemd/system.conf.d/20-luma-log-witness.conf
 %config(noreplace) %{_sysconfdir}/systemd/system/sshd.service.d/10-luma-restorecon.conf
 # /home and /srv are ostree symlinks: drop the base rules that only warn about it
 %config(noreplace) %{_sysconfdir}/tmpfiles.d/home.conf
@@ -596,6 +608,21 @@ fi
 %{_sysconfdir}/systemd/user/luma-app-permissions.service.d/10-luma-person-session.conf
 
 %changelog
+* Wed Dec 16 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.18-1.luma.1
+- Witness and correctness fixes from the three-agent wedge investigation:
+- new drop-in /etc/systemd/system.conf.d/20-luma-log-witness.conf restores
+  LogTarget=journal + LogLevel=info over the unowned /etc/systemd/system.conf
+  drift (kmsg+debug starves the journal witness exactly when the kernel wedges);
+- rproc-adsp-recovery-off.service resolves the ADSP remoteproc BY NAME
+  (bootguard v3.1 pattern): since the modem got qcom,no-auto-boot the ADSP is
+  remoteproc1, so the hardcoded remoteproc2 was disabling auto-recovery on the
+  CDSP and the s2idle workaround hit the wrong processor;
+- luma-qrtr-smd.service comment now names luma-audio-bootguard.sh as the third
+  sanctioned qrtr_smd load site;
+- %check now actually gates: set -e plus if/exit-1 form for negative pins
+  (rpm does not errexit build sections; 0.6.2..0.6.17-2 shipped with a
+  violated pin), remoteproc pins rescoped to non-comment lines, new pins for
+  the by-name recovery unit and the log-witness drop-in.
 * Tue Dec 15 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.17-2.luma.1
 - Repair luma-sensor-ready-check.sh: the 0.6.17-1 file shipped literal
   backslash-quotes (grep -q \"true\" and the echo line), so the readiness gate
