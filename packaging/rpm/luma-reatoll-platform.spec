@@ -69,7 +69,7 @@
 %global debug_package %{nil}
 
 Name:           luma-reatoll-platform
-Version:        0.6.20
+Version:        0.6.21
 Release:        1.luma.1%{?dist}
 Summary:        Realme 6 Pro platform services for Luma
 License:        MIT AND Apache-2.0
@@ -184,6 +184,7 @@ test -L %{buildroot}%{_unitdir}/timers.target.wants/luma-watchdog.timer
 test -x %{buildroot}/usr/libexec/luma-watchdog.sh
 grep -q 'WITNESS' %{buildroot}/usr/libexec/luma-watchdog.sh
 grep -q 'WLOG-STALL' %{buildroot}/usr/libexec/luma-watchdog.sh
+grep -q 'no-ttyGS0' %{buildroot}/usr/libexec/luma-watchdog.sh
 grep -q 'timeout -k 2 10 cat' %{buildroot}/usr/libexec/luma-watchdog.sh
 test -f %{buildroot}%{_unitdir}/luma-serial-console.service
 test -L %{buildroot}%{_unitdir}/multi-user.target.wants/luma-serial-console.service
@@ -628,6 +629,16 @@ fi
 %{_sysconfdir}/systemd/user/luma-app-permissions.service.d/10-luma-person-session.conf
 
 %changelog
+* Wed Dec 16 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.21-1.luma.1
+- luma-watchdog v4.1: guard the WITNESS marker write with a character-device
+  test. On 0.6.19/0.6.20 boots the initramfs gadget carries NCM only, so
+  /dev/ttyGS0 does not exist during early boot; the first marker tick (30 s
+  in, before luma-serial-console.service binds the ACM function at ~2 min)
+  created a REGULAR file at /dev/ttyGS0, which then blocked devtmpfs from
+  ever creating the real node: every marker landed in that file (wmark: ok
+  was a file write) and none reached the serial witness. With the guard the
+  ticks report wmark: no-ttyGS0 until the gadget binds, the node is created
+  cleanly, and markers flow from the first bound tick on.
 * Wed Dec 16 2026 Davide Ariel Rossolato <dev@arielrossolato.gl.ch> - 0.6.20-1.luma.1
 - Fix two 0.6.19 deployment bugs found on the first 0.6.19 boot:
 - luma-serial-console.service: the ExecStart shell tests were missing a space

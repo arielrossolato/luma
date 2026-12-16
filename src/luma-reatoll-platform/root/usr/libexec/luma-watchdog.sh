@@ -37,9 +37,12 @@ GS=/dev/ttyGS0
 # itself diagnostic (gadget down or console stall) and lands in the snapshot.
 mnow=$(date +%s)
 mup=$(cut -d. -f1 /proc/uptime)
-wmark="wmark: ok"
+wmark="wmark: no-ttyGS0 (pre-gadget-bind)"
+if [ -c "$GS" ]; then
+  wmark="wmark: ok"
 if ! timeout -k 1 3 sh -c "printf 'WITNESS $mnow $mup\n' > $GS" 2>/dev/null; then
-  wmark="wmark: FAIL (ttyGS0 absent or write blocked)"
+    wmark="wmark: FAIL (write blocked)"
+  fi
 fi
 
 # --- tick-gap detection (v3 semantics, v4 reads only the log tail) ---
